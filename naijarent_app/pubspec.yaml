@@ -1,0 +1,85 @@
+name: naijarent_app
+description: "NaijaRent - Nigerian Apartment Rental Platform"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: any
+  riverpod_annotation: any
+
+  # Routing
+  go_router: any
+
+  # Networking
+  dio: any
+
+  # Local Storage
+  hive: any
+  hive_flutter: any
+  shared_preferences: any
+
+  # Maps (OpenStreetMap - FREE)
+  flutter_map: any
+  latlong2: any
+
+  # URL Launcher (Google Maps deep link, WhatsApp share)
+  url_launcher: any
+  share_plus: any
+
+  # UI / Responsive
+  flutter_screenutil: any
+  cached_network_image: any
+  flutter_svg: any
+  shimmer: any
+  google_fonts: any
+
+  # Image Handling
+  image_picker: any
+  flutter_image_compress: any
+
+  # Authentication
+  local_auth: any
+
+  # Charts
+  fl_chart: any
+
+  # PDF
+  pdf: any
+  printing: any
+
+  # Utilities
+  intl: any
+  json_annotation: any
+  freezed_annotation: any
+  equatable: any
+  uuid: any
+  connectivity_plus: any
+  flutter_animate: any
+  gap: any
+  flutter_staggered_grid_view: any
+  timeago: any
+  path_provider: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: any
+  build_runner: any
+  json_serializable: any
+  freezed: any
+  riverpod_generator: any
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/animations/

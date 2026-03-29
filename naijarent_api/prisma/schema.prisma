@@ -1,0 +1,547 @@
+// ══════════════════════════════════════════════════════════
+//  NaijaRent — Prisma Database Schema (PostgreSQL)
+// ══════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────
+
+enum UserRole {
+  TENANT
+  LANDLORD
+  ADMIN
+  SUPER_ADMIN
+  MODERATOR
+  SUPPORT_AGENT
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  RENTED
+  REJECTED
+  DELETED
+}
+
+enum ListingType {
+  SELF_CONTAINED
+  MINI_FLAT
+  ROOM_AND_PARLOUR
+  ONE_BEDROOM
+  TWO_BEDROOM
+  THREE_BEDROOM
+  FOUR_BEDROOM
+  DUPLEX
+  SEMI_DETACHED_DUPLEX
+  DETACHED_DUPLEX
+  TERRACE
+  BUNGALOW
+  PENTHOUSE
+  BOYS_QUARTER
+  STUDIO_APARTMENT
+  MAISONETTE
+}
+
+enum PaymentFrequency {
+  MONTHLY
+  QUARTERLY
+  BI_ANNUAL
+  YEARLY
+}
+
+enum PaymentType {
+  AGENCY_FEE
+  CAUTION_DEPOSIT
+  AGREEMENT_FEE
+  SERVICE_CHARGE
+  RENT_PAYMENT
+  SUBSCRIPTION
+  LISTING_BOOST
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum SubscriptionPlan {
+  FREE
+  BASIC
+  PRO
+}
+
+enum DocumentType {
+  NIN
+  VOTERS_CARD
+  INTERNATIONAL_PASSPORT
+  DRIVERS_LICENCE
+  PROPERTY_OWNERSHIP
+  UTILITY_BILL
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum InquiryStatus {
+  PENDING
+  RESPONDED
+  CLOSED
+}
+
+enum InspectionStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ReportStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  INQUIRY
+  INSPECTION
+  PAYMENT
+  LISTING
+  VERIFICATION
+  SYSTEM
+  PROMOTION
+}
+
+// ── Models ───────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  phone           String?   @unique
+  passwordHash    String?
+  role            UserRole  @default(TENANT)
+  fullName        String
+  profilePhotoUrl String?
+  stateOfOrigin   String?
+  occupation      String?
+  budgetMin       Int?
+  budgetMax       Int?
+  preferredState  String?
+  preferredLga    String?
+  preferredType   ListingType?
+  furnishingPref  String?
+  isVerified      Boolean   @default(false)
+  isEmailVerified Boolean   @default(false)
+  isPhoneVerified Boolean   @default(false)
+  isSuspended     Boolean   @default(false)
+  isBanned        Boolean   @default(false)
+  twoFactorEnabled Boolean  @default(false)
+  twoFactorSecret  String?
+  googleId        String?   @unique
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  listings             Listing[]
+  wishlists            Wishlist[]
+  inquiriesMade        Inquiry[]           @relation("TenantInquiries")
+  inquiriesReceived    Inquiry[]           @relation("LandlordInquiries")
+  inspectionsRequested Inspection[]        @relation("TenantInspections")
+  inspectionsReceived  Inspection[]        @relation("LandlordInspections")
+  conversationsAsTenant   Conversation[]   @relation("TenantConversations")
+  conversationsAsLandlord Conversation[]   @relation("LandlordConversations")
+  messagesSent         Message[]
+  payments             Payment[]
+  subscriptions        Subscription[]
+  documents            Document[]
+  notifications        Notification[]
+  reportsFiled         Report[]            @relation("ReportsFiled")
+  reportsAgainst       Report[]            @relation("ReportsAgainst")
+  reviews              Review[]            @relation("ReviewsGiven")
+  reviewsReceived      Review[]            @relation("ReviewsReceived")
+  otpCodes             OtpCode[]
+  adminLogs            AdminLog[]
+  bankAccounts         BankAccount[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([role])
+  @@map("users")
+}
+
+model Listing {
+  id              String          @id @default(uuid())
+  landlordId      String
+  title           String
+  slug            String          @unique
+  description     String
+  type            ListingType
+  state           String
+  lga             String
+  city            String?
+  neighbourhood   String?
+  address         String
+  latitude        Float?
+  longitude       Float?
+  rentAmount      Int
+  paymentFrequency PaymentFrequency @default(YEARLY)
+  agencyFee       Int             @default(0)
+  cautionFee      Int             @default(0)
+  serviceCharge   Int             @default(0)
+  agreementFee    Int             @default(0)
+  bedrooms        Int             @default(0)
+  bathrooms       Int             @default(0)
+  toilets         Int             @default(0)
+  isFurnished     Boolean         @default(false)
+  petFriendly     Boolean         @default(false)
+  hasParking      Boolean         @default(false)
+  status          ListingStatus   @default(DRAFT)
+  isFeatured      Boolean         @default(false)
+  featuredUntil   DateTime?
+  amenities       Json            @default("[]")
+  houseRules      Json            @default("[]")
+  virtualTourUrl  String?
+  viewCount       Int             @default(0)
+  saveCount       Int             @default(0)
+  inquiryCount    Int             @default(0)
+  rejectionReason String?
+  publishedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  // Relations
+  landlord    User           @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+  images      ListingImage[]
+  wishlists   Wishlist[]
+  inquiries   Inquiry[]
+  inspections Inspection[]
+  conversations Conversation[]
+  payments    Payment[]
+  reports     Report[]
+
+  @@index([landlordId])
+  @@index([state, lga])
+  @@index([type])
+  @@index([status])
+  @@index([rentAmount])
+  @@index([isFeatured])
+  @@index([createdAt])
+  @@map("listings")
+}
+
+model ListingImage {
+  id                String  @id @default(uuid())
+  listingId         String
+  cloudinaryUrl     String
+  cloudinaryPublicId String
+  sortOrder         Int     @default(0)
+  isPrimary         Boolean @default(false)
+  createdAt         DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@map("listing_images")
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  tenantId  String
+  listingId String
+  createdAt DateTime @default(now())
+
+  tenant  User    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, listingId])
+  @@map("wishlists")
+}
+
+model Inquiry {
+  id         String        @id @default(uuid())
+  tenantId   String
+  landlordId String
+  listingId  String
+  message    String
+  status     InquiryStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  tenant   User    @relation("TenantInquiries", fields: [tenantId], references: [id], onDelete: Cascade)
+  landlord User    @relation("LandlordInquiries", fields: [landlordId], references: [id], onDelete: Cascade)
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([landlordId])
+  @@index([listingId])
+  @@map("inquiries")
+}
+
+model Inspection {
+  id          String           @id @default(uuid())
+  tenantId    String
+  landlordId  String
+  listingId   String
+  scheduledAt DateTime
+  notes       String?
+  status      InspectionStatus @default(REQUESTED)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  tenant   User    @relation("TenantInspections", fields: [tenantId], references: [id], onDelete: Cascade)
+  landlord User    @relation("LandlordInspections", fields: [landlordId], references: [id], onDelete: Cascade)
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([landlordId])
+  @@map("inspections")
+}
+
+model Conversation {
+  id         String   @id @default(uuid())
+  tenantId   String
+  landlordId String
+  listingId  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant   User      @relation("TenantConversations", fields: [tenantId], references: [id], onDelete: Cascade)
+  landlord User      @relation("LandlordConversations", fields: [landlordId], references: [id], onDelete: Cascade)
+  listing  Listing?  @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  messages Message[]
+
+  @@unique([tenantId, landlordId, listingId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  content        String
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model Payment {
+  id               String        @id @default(uuid())
+  userId           String
+  listingId        String?
+  paystackReference String       @unique
+  paystackTransId  String?
+  amount           Int
+  type             PaymentType
+  status           PaymentStatus @default(PENDING)
+  metadata         Json?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([paystackReference])
+  @@index([status])
+  @@map("payments")
+}
+
+model Subscription {
+  id         String           @id @default(uuid())
+  landlordId String
+  plan       SubscriptionPlan @default(FREE)
+  amount     Int              @default(0)
+  startsAt   DateTime         @default(now())
+  endsAt     DateTime?
+  isActive   Boolean          @default(true)
+  paystackSubscriptionCode String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  landlord User @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+
+  @@index([landlordId])
+  @@map("subscriptions")
+}
+
+model Document {
+  id                 String         @id @default(uuid())
+  userId             String
+  type               DocumentType
+  cloudinaryUrl      String
+  cloudinaryPublicId String
+  status             DocumentStatus @default(PENDING)
+  rejectionReason    String?
+  reviewedBy         String?
+  reviewedAt         DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@map("documents")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model Report {
+  id          String       @id @default(uuid())
+  reporterId  String
+  reportedId  String?
+  listingId   String?
+  reason      String
+  description String
+  status      ReportStatus @default(OPEN)
+  resolution  String?
+  resolvedBy  String?
+  resolvedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  reporter User     @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported User?    @relation("ReportsAgainst", fields: [reportedId], references: [id], onDelete: SetNull)
+  listing  Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([reporterId])
+  @@index([status])
+  @@map("reports")
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  reviewerId String
+  revieweeId String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  reviewer User @relation("ReviewsGiven", fields: [reviewerId], references: [id], onDelete: Cascade)
+  reviewee User @relation("ReviewsReceived", fields: [revieweeId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewerId, revieweeId])
+  @@map("reviews")
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  userId    String
+  code      String
+  type      String   // "email_verification", "phone_verification", "password_reset"
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([code])
+  @@map("otp_codes")
+}
+
+model BankAccount {
+  id            String  @id @default(uuid())
+  userId        String
+  bankName      String
+  accountNumber String
+  accountName   String
+  bankCode      String
+  isPrimary     Boolean @default(false)
+  paystackRecipientCode String?
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("bank_accounts")
+}
+
+model AdminLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  action    String
+  target    String?
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([createdAt])
+  @@map("admin_logs")
+}
+
+model ContentBlock {
+  id        String   @id @default(uuid())
+  key       String   @unique  // "homepage_banner", "terms", "privacy", "faq"
+  title     String
+  content   Json
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("content_blocks")
+}
+
+model PromoCode {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  discountType  String    // "percentage" or "fixed"
+  discountValue Int
+  maxUses       Int?
+  usedCount     Int       @default(0)
+  expiresAt     DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  @@map("promo_codes")
+}
+
+model PlatformSetting {
+  id    String @id @default(uuid())
+  key   String @unique
+  value String
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
