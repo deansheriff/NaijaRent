@@ -35,7 +35,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── API (development) ──────────────────────────────────
+  # ── API ─────────────────────────────────────────────────
   api:
     build:
       context: ./naijarent_api
@@ -48,17 +48,23 @@ services:
       redis:
         condition: service_healthy
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
       DATABASE_URL: postgresql://naijarent:naijarent_pass@postgres:5432/naijarent_db?schema=public
       REDIS_URL: redis://redis:6379
-    env_file:
-      - ./naijarent_api/.env
+      JWT_SECRET: ${JWT_SECRET:-change_me_in_production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change_me_in_production}
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      PAYSTACK_PUBLIC_KEY: ${PAYSTACK_PUBLIC_KEY:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@naijarent.com}
     ports:
       - '3000:3000'
-    volumes:
-      - ./naijarent_api:/app
-      - /app/node_modules
-    command: npm run dev
 
 volumes:
   postgres_data:
